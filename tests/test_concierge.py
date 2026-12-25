@@ -68,3 +68,18 @@ def test_chat_book_badminton_court():
     assert data["intent_detected"] == "BOOK_AMENITY"
     assert data["action_taken"]["action_name"] == "RESERVE_AMENITY_SLOT"
     assert "Badminton Court" in data["reply"]
+
+
+def test_chat_requires_service_auth_when_configured_or_in_prod(monkeypatch):
+    from app.config import settings
+
+    payload = {
+        "resident_id": 104,
+        "unit_number": "D-304",
+        "community_id": 1,
+        "message": "What are swimming pool timings?"
+    }
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "service_auth_secret", "top-secret")
+    assert client.post("/api/v1/ai/chat", json=payload).status_code == 401
+    assert client.post("/api/v1/ai/chat", json=payload, headers={"X-Service-Secret": "top-secret"}).status_code == 200

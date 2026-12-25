@@ -1,8 +1,13 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from app.schemas.chat_schema import ChatRequest, ChatResponse
 from app.core.response_generator import ConciergeBrain
+from app.security import require_service_auth
 
-router = APIRouter(prefix="/api/v1/ai", tags=["AI Concierge"])
+router = APIRouter(
+    prefix="/api/v1/ai",
+    tags=["AI Concierge"],
+    dependencies=[Depends(require_service_auth)],
+)
 
 @router.post("/chat", response_model=ChatResponse)
 async def chat_with_concierge(req: ChatRequest):
