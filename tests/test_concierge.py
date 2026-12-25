@@ -83,3 +83,51 @@ def test_chat_requires_service_auth_when_configured_or_in_prod(monkeypatch):
     monkeypatch.setattr(settings, "service_auth_secret", "top-secret")
     assert client.post("/api/v1/ai/chat", json=payload).status_code == 401
     assert client.post("/api/v1/ai/chat", json=payload, headers={"X-Service-Secret": "top-secret"}).status_code == 200
+
+
+def test_health_intelligence_assist_requires_consent_and_cites_sources():
+    denied_payload = {
+        "resident_id": 104,
+        "patient_id": "p-1",
+        "patient_name": "Ananya",
+        "ai_consent_acked": False,
+        "question": "Explain my Vitamin D",
+    }
+    assert client.post("/api/v1/ai/health/assist", json=denied_payload).status_code == 403
+
+    ok_payload = {
+        "resident_id": 104,
+        "patient_id": "p-1",
+        "patient_name": "Ananya",
+        "ai_consent_acked": True,
+        "question": "Explain my Vitamin D change",
+        "biomarkers": [
+            {
+                "biomarker_code": "VITAMIN_D",
+                "biomarker_name": "25-Hydroxy Vitamin D",
+                "numeric_value": 32,
+                "unit": "ng/mL",
+                "observed_date": "2026-12-20",
+                "lab_name": "Metro Diagnostics",
+                "reference_text": "30 - 100 ng/mL",
+                "status_flag": "NORMAL",
+            },
+            {
+                "biomarker_code": "VITAMIN_D",
+                "biomarker_name": "25-Hydroxy Vitamin D",
+                "numeric_value": 24,
+                "unit": "ng/mL",
+                "observed_date": "2026-09-15",
+                "lab_name": "Metro Diagnostics",
+                "reference_text": "30 - 100 ng/mL",
+                "status_flag": "LOW",
+            },
+        ],
+    }
+    res = client.post("/api/v1/ai/health/assist", json=ok_payload)
+    assert res.status_code == 200
+    body = res.json()
+    assert "32 ng/mL" in body["reply"]
+    assert "Increased by 8 ng/mL" in body["reply"]
+    assert len(body["sources"]) == 2
+    assert "does not diagnose" in body["safety_notice"]
